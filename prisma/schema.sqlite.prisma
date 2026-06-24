@@ -1,0 +1,321 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String               @id @default(cuid())
+  email               String               @unique
+  name                String
+  status              String               @default("active")
+  schoolId            String?
+  companyId           String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  company             Company?             @relation(fields: [companyId], references: [id])
+  school              School?              @relation(fields: [schoolId], references: [id])
+  roles               UserRole[]
+  studentProfile      StudentProfile?
+  parentLinks         ParentStudentLink[]   @relation("ParentUserLinks")
+  authoredNotes       TeacherNote[]         @relation("TeacherNoteAuthor")
+  reviewedValidations IndustryValidation[]  @relation("ValidationReviewer")
+  auditLogs           AuditLog[]
+
+  @@index([schoolId])
+  @@index([companyId])
+  @@index([status])
+}
+
+model Role {
+  id          String     @id @default(cuid())
+  code        String     @unique
+  label       String
+  description String
+  createdAt   DateTime   @default(now())
+  users       UserRole[]
+}
+
+model UserRole {
+  userId    String
+  roleId    String
+  createdAt DateTime @default(now())
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+model School {
+  id        String           @id @default(cuid())
+  name      String
+  type      String
+  location  String
+  status    String           @default("active")
+  summary   String
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  users     User[]
+  students  StudentProfile[]
+
+  @@index([status])
+}
+
+model Company {
+  id                  String               @id @default(cuid())
+  name                String
+  industry            String
+  location            String
+  status              String               @default("active")
+  summary             String
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  users               User[]
+  jobPostings         JobPosting[]
+  industryValidations IndustryValidation[]
+
+  @@index([status])
+}
+
+model StudentProfile {
+  id                       String               @id @default(cuid())
+  userId                   String               @unique
+  schoolId                 String
+  displayName              String
+  portfolioHeadline        String
+  status                   String               @default("active")
+  createdAt                DateTime             @default(now())
+  updatedAt                DateTime             @updatedAt
+  school                   School               @relation(fields: [schoolId], references: [id])
+  user                     User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessibilityPreferences AccessibilityPreference[]
+  disabilityProfile        DisabilityProfile?
+  parentLinks              ParentStudentLink[]
+  gameSessions             GameSession[]
+  teacherNotes             TeacherNote[]
+  portfolios               Portfolio[]
+  industryValidations      IndustryValidation[]
+
+  @@index([schoolId])
+  @@index([status])
+}
+
+model AccessibilityPreference {
+  id               String         @id @default(cuid())
+  studentProfileId String
+  key              String
+  value            String
+  createdAt        DateTime       @default(now())
+  studentProfile   StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([studentProfileId, key])
+}
+
+model DisabilityProfile {
+  id               String         @id @default(cuid())
+  studentProfileId String         @unique
+  supportSummary   String
+  sensitiveNotes   String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  studentProfile   StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+}
+
+model ParentStudentLink {
+  parentUserId     String
+  studentProfileId String
+  relationship     String
+  status           String         @default("active")
+  createdAt        DateTime       @default(now())
+  parentUser       User           @relation("ParentUserLinks", fields: [parentUserId], references: [id], onDelete: Cascade)
+  studentProfile   StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+
+  @@id([parentUserId, studentProfileId])
+  @@index([studentProfileId])
+}
+
+model Game {
+  id             String          @id @default(cuid())
+  code           String          @unique
+  title          String
+  category       String
+  status         String          @default("draft")
+  summary        String
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  indicators     GameIndicator[]
+  gameSessions   GameSession[]
+}
+
+model CompetencyIndicator {
+  id                  String                @id @default(cuid())
+  code                String                @unique
+  label               String
+  domain              String
+  description         String
+  status              String                @default("active")
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  games               GameIndicator[]
+  scores              CompetencyScore[]
+  jobCompetencyNeeds  JobCompetencyNeed[]
+  industryValidations IndustryValidation[]
+}
+
+model GameIndicator {
+  gameId      String
+  indicatorId String
+  weight      Int      @default(1)
+  createdAt   DateTime @default(now())
+  game        Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  indicator   CompetencyIndicator @relation(fields: [indicatorId], references: [id], onDelete: Cascade)
+
+  @@id([gameId, indicatorId])
+  @@index([indicatorId])
+}
+
+model GameSession {
+  id               String         @id @default(cuid())
+  gameId           String
+  studentProfileId String
+  startedAt        DateTime
+  completedAt      DateTime
+  totalQuestions   Int
+  correctAnswers   Int
+  totalScore       Int
+  createdAt        DateTime       @default(now())
+  game             Game           @relation(fields: [gameId], references: [id])
+  studentProfile   StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  scores           CompetencyScore[]
+
+  @@index([gameId])
+  @@index([studentProfileId])
+  @@index([completedAt])
+}
+
+model CompetencyScore {
+  id          String              @id @default(cuid())
+  sessionId   String
+  indicatorId String
+  value       Int
+  createdAt   DateTime            @default(now())
+  indicator   CompetencyIndicator @relation(fields: [indicatorId], references: [id])
+  session     GameSession         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, indicatorId])
+  @@index([indicatorId])
+}
+
+model TeacherNote {
+  id               String         @id @default(cuid())
+  studentProfileId String
+  authorUserId     String
+  category         String
+  priority         String
+  observation      String
+  recommendation   String
+  nextAction       String
+  visibility       String         @default("internal")
+  createdAt        DateTime       @default(now())
+  author           User           @relation("TeacherNoteAuthor", fields: [authorUserId], references: [id])
+  studentProfile   StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+
+  @@index([studentProfileId])
+  @@index([authorUserId])
+}
+
+model Portfolio {
+  id               String         @id @default(cuid())
+  studentProfileId String
+  readinessScore   Int
+  readinessLevel   String
+  publicSummary    String
+  supportSummary   String
+  status           String         @default("draft")
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  studentProfile   StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+
+  @@index([studentProfileId])
+  @@index([status])
+}
+
+model JobPosting {
+  id               String              @id @default(cuid())
+  companyId        String
+  title            String
+  workMode         String
+  location         String
+  status           String              @default("draft")
+  description      String
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  company          Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  competencyNeeds  JobCompetencyNeed[]
+  supportTags      JobSupportTag[]
+
+  @@index([companyId])
+  @@index([status])
+}
+
+model JobCompetencyNeed {
+  id           String               @id @default(cuid())
+  jobPostingId String
+  indicatorId  String
+  priority     Int                  @default(1)
+  createdAt    DateTime             @default(now())
+  indicator    CompetencyIndicator  @relation(fields: [indicatorId], references: [id])
+  jobPosting   JobPosting           @relation(fields: [jobPostingId], references: [id], onDelete: Cascade)
+
+  @@unique([jobPostingId, indicatorId])
+  @@index([indicatorId])
+}
+
+model JobSupportTag {
+  id           String     @id @default(cuid())
+  jobPostingId String
+  tag          String
+  createdAt    DateTime   @default(now())
+  jobPosting   JobPosting @relation(fields: [jobPostingId], references: [id], onDelete: Cascade)
+
+  @@unique([jobPostingId, tag])
+}
+
+model IndustryValidation {
+  id               String               @id @default(cuid())
+  studentProfileId String
+  companyId        String
+  reviewerUserId   String?
+  indicatorId      String?
+  status           String               @default("draft")
+  sealCode         String?
+  notes            String
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  company          Company              @relation(fields: [companyId], references: [id])
+  indicator        CompetencyIndicator? @relation(fields: [indicatorId], references: [id])
+  reviewer         User?                @relation("ValidationReviewer", fields: [reviewerUserId], references: [id])
+  studentProfile   StudentProfile       @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+
+  @@index([studentProfileId])
+  @@index([companyId])
+  @@index([status])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String
+  summary   String
+  createdAt DateTime @default(now())
+  actor     User?    @relation(fields: [actorId], references: [id])
+
+  @@index([actorId])
+  @@index([entity, entityId])
+}

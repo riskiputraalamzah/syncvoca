@@ -1,0 +1,40 @@
+{
+  "name": "syncvoca-api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@11.9.0",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "db:generate:sqlite": "prisma generate --schema prisma/schema.sqlite.prisma",
+    "db:generate:postgres": "prisma generate --schema prisma/schema.postgres.prisma",
+    "db:push:sqlite": "prisma db push --schema prisma/schema.sqlite.prisma",
+    "db:init:sqlite": "prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.sqlite.prisma --script | prisma db execute --schema prisma/schema.sqlite.prisma --stdin",
+    "db:push:postgres": "prisma db push --schema prisma/schema.postgres.prisma",
+    "db:migrate:postgres": "prisma migrate deploy --schema prisma/schema.postgres.prisma",
+    "db:seed:sqlite": "tsx src/db/seed.ts",
+    "db:seed:postgres": "tsx src/db/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "helmet": "^8.1.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.12.3",
+    "prisma": "^6.19.0",
+    "tsx": "^4.21.0",
+    "typescript": "~6.0.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
